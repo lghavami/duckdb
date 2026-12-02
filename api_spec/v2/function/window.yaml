@@ -69,6 +69,33 @@ functions:
         description: Optional. On failure, receives an opaque info handle the caller must destroy via `[[error_info_destroy]]`.
     return_type: ERROR
 
+  window_function_get_signature:
+    lifecycle:
+      - [ "unstable", "v2.0.0", "2026-08-11" ]
+    description: |
+      Returns the function's signature so it can be configured.
+
+      Add parameters with `[[function_signature_add_parameter]]` and set the return type with
+      `[[function_signature_set_return_type]]`.
+      The signature is modified in place; the function must be given a signature with a return type before
+      registration.
+    parameters:
+      function:
+        type: window_function
+        kind: IN
+        description: The function to get the signature of.
+      sig:
+        type: function_signature
+        indirection: 1
+        kind: OUT
+        description: The returned signature. Borrowed and valid for the lifetime of the function handle.
+      err:
+        type: error_info
+        indirection: 1
+        kind: OUT
+        description: Optional. On failure, receives an opaque info handle the caller must destroy via `[[error_info_destroy]]`.
+    return_type: ERROR
+
   #---------------------------------------------------------------------------------------------------------------------
   # Destroy
   #---------------------------------------------------------------------------------------------------------------------

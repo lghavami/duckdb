@@ -2,8 +2,15 @@
 namespace duckdb::capiv2 {
 namespace {
 
-struct CV2WindowFunction { // TODO: this should probably be a class
+class CV2WindowFunction {
+public:
+	explicit CV2WindowFunction(DatabaseInstance &db) : db(db) {
+		properties.SetFallible();
+	}
+
 	Identifier name;
+	FunctionSignature signature;
+	WindowFunctionProperties properties;
 };
 
 } // namespace
@@ -31,7 +38,7 @@ DUCKDB_V2_ERROR duckdb_v2_window_function_create(duckdb_v2_factory_handle factor
 
 	return WithErrorHandler(err, [&]() {
 		// TODO: see how factory is used for duckdb_v2_scalar_function_create()
-		auto result = duckdb::make_uniq<CV2WindowFunction>();
+		auto result = duckdb::make_uniq<CV2WindowFunction>(Convert(factory)->GetDatabase());
 		*function = Convert(result.release());
 	});
 }
@@ -43,6 +50,15 @@ DUCKDB_V2_ERROR duckdb_v2_window_function_set_name(duckdb_v2_window_function_han
 
 	return WithErrorHandler(
 	    err, [&]() { Convert(function)->name = duckdb::Identifier(ConvertIdentifierName(name, name_length)); });
+}
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_get_signature(duckdb_v2_window_function_handle function,
+                                                        duckdb_v2_function_signature_handle *sig,
+                                                        duckdb_v2_error_info_handle *err) {
+	DUCKDB_CHECK_ARG(function);
+	DUCKDB_CHECK_ARG(sig);
+	return WithErrorHandler(err, [&]() { *sig = Convert(&Convert(function)->signature); });
+	return DUCKDB_V2_ERROR_API; // Not yet implemented
 }
 
 DUCKDB_V2_ERROR duckdb_v2_window_function_destroy(duckdb_v2_window_function_handle *function) {

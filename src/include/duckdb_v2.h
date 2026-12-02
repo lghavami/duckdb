@@ -7076,92 +7076,6 @@ DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_token_iterator_destroy(duckdb_v2_token_it
 /* --- Struct definitions for tokenizer --- */
 
 /* ============================================================================
- * MODULE: window
- * ============================================================================ */
-
-/* --- Enums for window --- */
-
-/* --- Struct forward declarations for window --- */
-
-/* --- Types for window --- */
-
-/*!
- * An owned opaque handle to a custom window function being built. Created with `duckdb_v2_window_function_create()`,
- * configured with the setter functions (e.g. `duckdb_v2_window_function_set_name()`), and destroyed with
- * `duckdb_v2_window_function_destroy()`.
- */
-typedef struct _duckdb_v2_window_function {
-	void *internal_ptr;
-} * duckdb_v2_window_function_handle;
-
-/* --- Constants for window --- */
-
-/* --- Function pointer typedefs for window --- */
-
-/* --- Functions for window --- */
-
-#if DUCKDB_V2_API_ALLOW_UNSTABLE
-/*!
- * Creates a new window function through a factory.
- *
- * The function starts out empty: configure it with the setter functions (e.g. `duckdb_v2_window_function_set_name()`).
- * The caller owns the returned handle and must destroy it with `duckdb_v2_window_function_destroy()`.
- *
- * history:
- * - unstable: v2.0.0
- *
- * @param factory The factory to create the window function through.
- * @param function On success, receives the newly created window function. Owned by the caller.
- * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
- * `duckdb_v2_error_info_destroy()`.
- * @return DUCKDB_V2_ERROR
- */
-DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_create(duckdb_v2_factory_handle factory,
-                                                              duckdb_v2_window_function_handle *function,
-                                                              duckdb_v2_error_info_handle *err);
-#endif
-
-#if DUCKDB_V2_API_ALLOW_UNSTABLE
-/*!
- * Sets the name of the window function.
- *
- * The name is borrowed and copied. Calling this again replaces the previous name.
- *
- * history:
- * - unstable: v2.0.0
- *
- * @param function The function to set the name of.
- * @param name The name to set. Borrowed and copied.
- * @param name_length The length of `name` in bytes. `name` must be valid UTF-8, need not be null-terminated, and may be
- * NULL only when this is 0.
- * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
- * `duckdb_v2_error_info_destroy()`.
- * @return DUCKDB_V2_ERROR
- */
-DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_set_name(duckdb_v2_window_function_handle function,
-                                                                const char *name, idx_t name_length,
-                                                                duckdb_v2_error_info_handle *err);
-#endif
-
-#if DUCKDB_V2_API_ALLOW_UNSTABLE
-/*!
- * Destroys the window function, releasing its resources.
- *
- * Null-safe: passing a null pointer or null handle is a no-op. The handle is set to null on return to prevent
- * double-destruction. Destroying the handle after registration does not affect the registered function.
- *
- * history:
- * - unstable: v2.0.0
- *
- * @param function The function to destroy.
- * @return DUCKDB_V2_ERROR
- */
-DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_destroy(duckdb_v2_window_function_handle *function);
-#endif
-
-/* --- Struct definitions for window --- */
-
-/* ============================================================================
  * MODULE: aggregate
  * ============================================================================ */
 
@@ -12892,6 +12806,114 @@ struct duckdb_v2_interval_t {
 	int32_t days;
 	int64_t micros;
 };
+
+/* ============================================================================
+ * MODULE: window
+ * ============================================================================ */
+
+/* --- Enums for window --- */
+
+/* --- Struct forward declarations for window --- */
+
+/* --- Types for window --- */
+
+/*!
+ * An owned opaque handle to a custom window function being built. Created with `duckdb_v2_window_function_create()`,
+ * configured with the setter functions (e.g. `duckdb_v2_window_function_set_name()`), and destroyed with
+ * `duckdb_v2_window_function_destroy()`.
+ */
+typedef struct _duckdb_v2_window_function {
+	void *internal_ptr;
+} * duckdb_v2_window_function_handle;
+
+/* --- Constants for window --- */
+
+/* --- Function pointer typedefs for window --- */
+
+/* --- Functions for window --- */
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * Creates a new window function through a factory.
+ *
+ * The function starts out empty: configure it with the setter functions (e.g. `duckdb_v2_window_function_set_name()`).
+ * The caller owns the returned handle and must destroy it with `duckdb_v2_window_function_destroy()`.
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param factory The factory to create the window function through.
+ * @param function On success, receives the newly created window function. Owned by the caller.
+ * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
+ * `duckdb_v2_error_info_destroy()`.
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_create(duckdb_v2_factory_handle factory,
+                                                              duckdb_v2_window_function_handle *function,
+                                                              duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * Sets the name of the window function.
+ *
+ * The name is borrowed and copied. Calling this again replaces the previous name.
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param function The function to set the name of.
+ * @param name The name to set. Borrowed and copied.
+ * @param name_length The length of `name` in bytes. `name` must be valid UTF-8, need not be null-terminated, and may be
+ * NULL only when this is 0.
+ * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
+ * `duckdb_v2_error_info_destroy()`.
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_set_name(duckdb_v2_window_function_handle function,
+                                                                const char *name, idx_t name_length,
+                                                                duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * Returns the function's signature so it can be configured.
+ *
+ * Add parameters with `duckdb_v2_function_signature_add_parameter()` and set the return type with
+ * `duckdb_v2_function_signature_set_return_type()`. The signature is modified in place; the function must be given a
+ * signature with a return type before registration.
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param function The function to get the signature of.
+ * @param sig The returned signature. Borrowed and valid for the lifetime of the function handle.
+ * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
+ * `duckdb_v2_error_info_destroy()`.
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_get_signature(duckdb_v2_window_function_handle function,
+                                                                     duckdb_v2_function_signature_handle *sig,
+                                                                     duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * Destroys the window function, releasing its resources.
+ *
+ * Null-safe: passing a null pointer or null handle is a no-op. The handle is set to null on return to prevent
+ * double-destruction. Destroying the handle after registration does not affect the registered function.
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param function The function to destroy.
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_destroy(duckdb_v2_window_function_handle *function);
+#endif
+
+/* --- Struct definitions for window --- */
 
 /* ============================================================================
  * MODULE: prepared_statement
