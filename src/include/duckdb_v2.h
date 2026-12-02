@@ -12899,6 +12899,55 @@ DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_get_signature(duckdb_v2_w
 
 #if DUCKDB_V2_API_ALLOW_UNSTABLE
 /*!
+ * Registers the window function, making it available for use in SQL queries.
+ *
+ * The function is registered on the connection's database, visible to every connection, in the connection's
+ * transaction: inside an explicit transaction, it is invisible to other connections until the transaction commits, and
+ * a rollback undoes it. Registration requires a name and a signature with a complete, concrete return type; an ANY
+ * return type is rejected. The window function must have been created through a factory of the same database. The
+ * caller still owns the handle after registration and must destroy it with `duckdb_v2_window_function_destroy()`, which
+ * does not affect the registered function.
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param conn The connection to register on.
+ * @param function The window function to register.
+ * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
+ * `duckdb_v2_error_info_destroy()`.
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_connection_register_window_function(duckdb_v2_connection_handle conn,
+                                                                           duckdb_v2_window_function_handle function,
+                                                                           duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * Registers the window function, making it available for use in SQL queries.
+ *
+ * The function is registered on the loading extension's database and attributed to the extension. Use this from the
+ * extension's load callback. Registration requires a name and a signature with a complete, concrete return type; an ANY
+ * return type is rejected. The window function must have been created through a factory of the same database. The
+ * caller still owns the handle after registration and must destroy it with `duckdb_v2_window_function_destroy()`, which
+ * does not affect the registered function.
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param extension The loading extension.
+ * @param function The window function to register.
+ * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
+ * `duckdb_v2_error_info_destroy()`.
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_extension_register_window_function(duckdb_v2_extension_handle extension,
+                                                                          duckdb_v2_window_function_handle function,
+                                                                          duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
  * Destroys the window function, releasing its resources.
  *
  * Null-safe: passing a null pointer or null handle is a no-op. The handle is set to null on return to prevent

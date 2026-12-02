@@ -71,7 +71,7 @@ functions:
 
   window_function_get_signature:
     lifecycle:
-      - [ "unstable", "v2.0.0", "2026-08-11" ]
+      - [ "unstable", "v2.0.0", "2026-12-02" ]
     description: |
       Returns the function's signature so it can be configured.
 
@@ -94,6 +94,62 @@ functions:
         indirection: 1
         kind: OUT
         description: Optional. On failure, receives an opaque info handle the caller must destroy via `[[error_info_destroy]]`.
+    return_type: ERROR
+
+  #---------------------------------------------------------------------------------------------------------------------
+  # Register
+  #---------------------------------------------------------------------------------------------------------------------
+  connection_register_window_function:
+    lifecycle:
+      - [ "unstable", "v2.0.0", "2026-12-02" ]
+    description: |
+      Registers the window function, making it available for use in SQL queries.
+
+      The function is registered on the connection's database, visible to every connection, in the connection's
+      transaction: inside an explicit transaction, it is invisible to other connections until the transaction commits,
+      and a rollback undoes it. Registration requires a name and a signature with a complete, concrete return type;
+      an ANY return type is rejected. The window function must have been created through a factory of the same
+      database. The caller still owns the handle after registration and must destroy it with
+      `[[window_function_destroy]]`, which does not affect the registered function.
+    role: method
+    belongs_to: connection
+    parameters:
+      conn:
+        type: connection
+        description: The connection to register on.
+      function:
+        type: window_function
+        description: The window function to register.
+      err:
+        type: error_info
+        indirection: 1
+        description: "Optional. On failure, receives an opaque info handle the caller must destroy via `[[error_info_destroy]]`."
+    return_type: ERROR
+
+  extension_register_window_function:
+    lifecycle:
+      - [ "unstable", "v2.0.0", "2026-12-02" ]
+    description: |
+      Registers the window function, making it available for use in SQL queries.
+
+      The function is registered on the loading extension's database and attributed to the extension. Use this from the
+      extension's load callback. Registration requires a name and a signature with a complete, concrete return type;
+      an ANY return type is rejected. The window function must have been created through a factory of the same
+      database. The caller still owns the handle after registration and must destroy it with
+      `[[window_function_destroy]]`, which does not affect the registered function.
+    role: method
+    belongs_to: extension
+    parameters:
+      extension:
+        type: extension
+        description: The loading extension.
+      function:
+        type: window_function
+        description: The window function to register.
+      err:
+        type: error_info
+        indirection: 1
+        description: "Optional. On failure, receives an opaque info handle the caller must destroy via `[[error_info_destroy]]`."
     return_type: ERROR
 
   #---------------------------------------------------------------------------------------------------------------------

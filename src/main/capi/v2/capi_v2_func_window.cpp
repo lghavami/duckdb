@@ -1,4 +1,8 @@
 #include "duckdb/main/capi_v2/capi_v2_internal.hpp"
+#include "duckdb/parser/parsed_data/create_window_function_info.hpp"
+#include "duckdb/main/capi_v2/capi_v2_function_internal.hpp"
+#include "duckdb/catalog/catalog.hpp"
+
 namespace duckdb::capiv2 {
 namespace {
 
@@ -8,9 +12,33 @@ public:
 		properties.SetFallible();
 	}
 
+	//! Validates the configuration and builds the window function to register on the `target` DatabaseInstance.
+	WindowFunction Build(DatabaseInstance &target) const {
+		CheckRegistrationTarget(db, target, "window function");
+		if (name.empty()) {
+			throw InvalidInputException("Function name cannot be empty.");
+		}
+		const auto &return_type = signature.GetReturnType();
+		if (return_type.id() == LogicalTypeId::INVALID) {
+			throw InvalidInputException("Return type must be set for the function.");
+		}
+		if (return_type.id() == LogicalTypeId::ANY || !return_type.IsComplete()) {
+			throw InvalidInputException("Return type must be a fully defined concrete type.");
+			// allow ANY later
+		}
+		signature.Verify();
+
+		WindowFunction function(name, {}, return_type, ExpressionType::WINDOW_FUNCTION);
+		function.GetSignature() = signature;
+		return function;
+	}
+
+	DatabaseInstance &db;
 	Identifier name;
 	FunctionSignature signature;
 	WindowFunctionProperties properties;
+	Identifier schema = Identifier::DefaultSchema();
+	CV2FunctionDocs docs;
 };
 
 } // namespace
@@ -58,7 +86,43 @@ DUCKDB_V2_ERROR duckdb_v2_window_function_get_signature(duckdb_v2_window_functio
 	DUCKDB_CHECK_ARG(function);
 	DUCKDB_CHECK_ARG(sig);
 	return WithErrorHandler(err, [&]() { *sig = Convert(&Convert(function)->signature); });
-	return DUCKDB_V2_ERROR_API; // Not yet implemented
+}
+
+DUCKDB_V2_ERROR duckdb_v2_connection_register_window_function(duckdb_v2_connection_handle conn,
+                                                              duckdb_v2_window_function_handle function,
+                                                              duckdb_v2_error_info_handle *err) {
+	DUCKDB_CHECK_ARG(conn);
+	DUCKDB_CHECK_ARG(function);
+	return WithErrorHandler(err, [&]() {
+		auto &context = *Convert(conn)->context;
+		context.RunFunctionInTransaction([&]() {
+			auto &self = *Convert(function);
+			auto info = duckdb::CreateWindowFunctionInfo(self.Build(*context.db));
+			info.SetQualifiedName(
+			    duckdb::QualifiedName(info.GetQualifiedName().Catalog(), self.schema, info.GetFunctionName()));
+			self.docs.AddTo(self.signature, info);
+			info.on_conflict = duckdb::OnCreateConflict::ALTER_ON_CONFLICT;
+			auto &catalog = duckdb::Catalog::GetSystemCatalog(context);
+			catalog.CreateFunction(context, info);
+		});
+	});
+}
+
+DUCKDB_V2_ERROR duckdb_v2_extension_register_window_function(duckdb_v2_extension_handle extension,
+                                                             duckdb_v2_window_function_handle function,
+                                                             duckdb_v2_error_info_handle *err) {
+	DUCKDB_CHECK_ARG(extension);
+	DUCKDB_CHECK_ARG(function);
+	return WithErrorHandler(err, [&]() {
+		auto &self = *Convert(function);
+		auto &loader = GetExtensionLoader(extension);
+		duckdb::CreateWindowFunctionInfo info(self.Build(loader.GetDatabaseInstance()));
+		info.SetQualifiedName(
+		    duckdb::QualifiedName(info.GetQualifiedName().Catalog(), self.schema, info.GetFunctionName()));
+		self.docs.AddTo(self.signature, info);
+		info.on_conflict = duckdb::OnCreateConflict::ALTER_ON_CONFLICT;
+		loader.RegisterFunction(std::move(info));
+	});
 }
 
 DUCKDB_V2_ERROR duckdb_v2_window_function_destroy(duckdb_v2_window_function_handle *function) {
