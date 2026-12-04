@@ -24,6 +24,48 @@ std::string WindowErrorText(duckdb_v2_error_info_handle err) {
 	return std::string(msg, msg_length);
 }
 
+// The function's borrowed signature.
+duckdb_v2_function_signature_handle WindowSigOf(duckdb_v2_window_function_handle function) {
+	duckdb_v2_function_signature_handle sig = nullptr;
+	REQUIRE(duckdb_v2_window_function_get_signature(function, &sig, nullptr) == DUCKDB_V2_ERROR_NONE);
+	REQUIRE(sig != nullptr);
+	return sig;
+}
+
+// Run a query producing a single INTEGER cell.
+int32_t WindowQueryI32(duckdb_v2_connection_handle conn, std::string_view sql) {
+	duckdb_v2_result_handle result = nullptr;
+	REQUIRE(Query(conn, sql, &result) == DUCKDB_V2_ERROR_NONE);
+	auto chunk = StepChunk(result);
+	REQUIRE(chunk != nullptr);
+	duckdb_v2_vector_handle vec = nullptr;
+	duckdb_v2_data_chunk_get_vector(chunk, 0, &vec, nullptr);
+	duckdb_v2_vector_view view {};
+	duckdb_v2_vector_get_view(vec, &view, nullptr);
+	auto out = static_cast<const int32_t *>(view.data)[SelAt(view.sel, 0)];
+	duckdb_v2_data_chunk_destroy(&chunk);
+	duckdb_v2_result_destroy(&result);
+	return out;
+}
+
+// The number of window functions with the given name in the catalog.
+int32_t WindowCatalogCount(duckdb_v2_connection_handle conn, std::string_view name) {
+	auto sql = "SELECT count(*)::INTEGER FROM duckdb_functions() WHERE function_type = 'window' AND function_name = '" +
+	           std::string(name) + "'";
+	return WindowQueryI32(conn, sql);
+}
+
+// Register the function on the connection, expecting it to be rejected with a message containing `expected`.
+void RequireRegisterRejected(duckdb_v2_connection_handle conn, duckdb_v2_window_function_handle function,
+                             std::string_view expected) {
+	duckdb_v2_error_info_handle err = nullptr;
+	REQUIRE(duckdb_v2_connection_register_window_function(conn, function, &err) == DUCKDB_V2_ERROR_INPUT_INVALID);
+	REQUIRE(err != nullptr);
+	INFO(WindowErrorText(err));
+	REQUIRE(WindowErrorText(err).find(expected) != std::string::npos);
+	duckdb_v2_error_info_destroy(&err);
+}
+
 } // namespace
 
 TEST_CASE("V2 window: null arguments and destroy null-safety", "[capi_v2][window_function]") {
@@ -116,6 +158,77 @@ TEST_CASE("V2 window: set_name", "[capi_v2][window_function]") {
 
 	REQUIRE(duckdb_v2_window_function_destroy(&function) == DUCKDB_V2_ERROR_NONE);
 	REQUIRE(function == nullptr);
+}
+
+TEST_CASE("V2 window: register function on a connection", "[capi_v2][window_function]") {
+	EnvFixture fx;
+	auto integer = MakeType(fx.factory, DUCKDB_V2_LOGICAL_TYPE_ID_INTEGER);
+
+	SECTION("a named function with a return type is added to the catalog") {
+		REQUIRE(WindowCatalogCount(fx.conn, "my_window") == 0);
+
+		auto function = MakeWindow(fx.conn, "my_window");
+		REQUIRE(duckdb_v2_function_signature_set_return_type(WindowSigOf(function), integer, nullptr) ==
+		        DUCKDB_V2_ERROR_NONE);
+		REQUIRE(duckdb_v2_connection_register_window_function(fx.conn, function, nullptr) == DUCKDB_V2_ERROR_NONE);
+		REQUIRE(duckdb_v2_window_function_destroy(&function) == DUCKDB_V2_ERROR_NONE);
+
+		// Destroying the handle does not remove the registered function.
+		REQUIRE(WindowCatalogCount(fx.conn, "my_window") == 1);
+	}
+
+	SECTION("the catalog reports the return type") {
+		auto function = MakeWindow(fx.conn, "my_window");
+		REQUIRE(duckdb_v2_function_signature_set_return_type(WindowSigOf(function), integer, nullptr) ==
+		        DUCKDB_V2_ERROR_NONE);
+		REQUIRE(duckdb_v2_connection_register_window_function(fx.conn, function, nullptr) == DUCKDB_V2_ERROR_NONE);
+		REQUIRE(duckdb_v2_window_function_destroy(&function) == DUCKDB_V2_ERROR_NONE);
+
+		REQUIRE(WindowQueryI32(fx.conn, "SELECT count(*)::INTEGER FROM duckdb_functions() WHERE function_name = "
+		                                "'my_window' AND return_type = 'INTEGER'") == 1);
+	}
+
+	SECTION("a missing name is rejected") {
+		duckdb_v2_window_function_handle function = nullptr;
+		REQUIRE(duckdb_v2_window_function_create(fx.factory, &function, nullptr) == DUCKDB_V2_ERROR_NONE);
+		REQUIRE(duckdb_v2_function_signature_set_return_type(WindowSigOf(function), integer, nullptr) ==
+		        DUCKDB_V2_ERROR_NONE);
+		RequireRegisterRejected(fx.conn, function, "name");
+		REQUIRE(duckdb_v2_window_function_destroy(&function) == DUCKDB_V2_ERROR_NONE);
+	}
+
+	SECTION("a missing return type is rejected") {
+		auto function = MakeWindow(fx.conn, "my_window");
+		RequireRegisterRejected(fx.conn, function, "Return type must be set");
+		REQUIRE(duckdb_v2_window_function_destroy(&function) == DUCKDB_V2_ERROR_NONE);
+		REQUIRE(WindowCatalogCount(fx.conn, "my_window") == 0);
+	}
+
+	SECTION("an ANY return type is rejected") {
+		auto any = MakeType(fx.factory, DUCKDB_V2_LOGICAL_TYPE_ID_ANY);
+		auto function = MakeWindow(fx.conn, "my_window");
+		REQUIRE(duckdb_v2_function_signature_set_return_type(WindowSigOf(function), any, nullptr) ==
+		        DUCKDB_V2_ERROR_NONE);
+		RequireRegisterRejected(fx.conn, function, "concrete type");
+		REQUIRE(duckdb_v2_window_function_destroy(&function) == DUCKDB_V2_ERROR_NONE);
+		duckdb_v2_logical_type_destroy(&any);
+		REQUIRE(WindowCatalogCount(fx.conn, "my_window") == 0);
+	}
+
+	SECTION("null arguments are rejected") {
+		auto function = MakeWindow(fx.conn, "my_window");
+		REQUIRE(duckdb_v2_connection_register_window_function(nullptr, function, nullptr) ==
+		        DUCKDB_V2_ERROR_INPUT_INVALID);
+		REQUIRE(duckdb_v2_connection_register_window_function(fx.conn, nullptr, nullptr) ==
+		        DUCKDB_V2_ERROR_INPUT_INVALID);
+		REQUIRE(duckdb_v2_window_function_destroy(&function) == DUCKDB_V2_ERROR_NONE);
+	}
+
+	duckdb_v2_logical_type_destroy(&integer);
+}
+
+TEST_CASE("V2 window: register a function for an extension") {
+	//bla bla blaaaaaa
 }
 
 } // namespace test_capi_v2
