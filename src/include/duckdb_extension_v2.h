@@ -642,6 +642,9 @@ typedef struct {
 	DUCKDB_V2_ERROR(*duckdb_v2_extension_register_aggregate_function)
 	(duckdb_v2_extension_handle extension, duckdb_v2_aggregate_function_handle function,
 	 duckdb_v2_error_info_handle *err);
+	DUCKDB_V2_ERROR(*duckdb_v2_window_function_set_bind_callback)
+	(duckdb_v2_window_function_handle function, duckdb_v2_window_function_bind_callback_fn callback,
+	 duckdb_v2_error_info_handle *err);
 	DUCKDB_V2_ERROR(*duckdb_v2_aggregate_function_set_property)
 	(duckdb_v2_aggregate_function_handle function, DUCKDB_V2_FUNCTION_PROPERTY_KEY key,
 	 DUCKDB_V2_FUNCTION_PROPERTY_VALUE value, duckdb_v2_error_info_handle *err);
@@ -2632,6 +2635,9 @@ typedef struct {
 #endif
 #if DUCKDB_V2_API_ALLOW_UNSTABLE
 #define duckdb_v2_extension_register_aggregate_function duckdb_ext_api.duckdb_v2_extension_register_aggregate_function
+#endif
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+#define duckdb_v2_window_function_set_bind_callback duckdb_ext_api.duckdb_v2_window_function_set_bind_callback
 #endif
 #if DUCKDB_V2_API_ALLOW_UNSTABLE
 #define duckdb_v2_aggregate_function_set_property duckdb_ext_api.duckdb_v2_aggregate_function_set_property

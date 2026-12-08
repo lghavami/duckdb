@@ -6,3 +6,9 @@
 #endif
 
 #include "duckdb/main/capi_v2/capi_v2_internal.hpp"
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_set_bind_callback(duckdb_v2_window_function_handle function,
+                                                            duckdb_v2_window_function_bind_callback_fn callback,
+                                                            duckdb_v2_error_info_handle *err) {
+	return DUCKDB_V2_ERROR_API; // Not yet implemented
+}

@@ -9,6 +9,32 @@ handles:
       configured with the setter functions (e.g. `[[window_function_set_name]]`), and destroyed with
       `[[window_function_destroy]]`.
 
+  window_function_bind_info:
+    description: TODOOOO
+
+#-----------------------------------------------------------------------------------------------------------------------
+# Callbacks
+#-----------------------------------------------------------------------------------------------------------------------
+callbacks:
+  window_function_bind_callback:
+    parameters:
+      info:
+        type: function_bind_info
+        description: |
+          Borrowed opaque handle providing access to the arguments of the call site being bound, the user data and
+          the bind data.
+      result:
+        type: window_function_bind_info
+        description: Borrowed opaque handle to set the return type of the call site being bound through.
+      context:
+        type: context
+        description: Borrowed handle to the context of the query currently executing the callback.
+      err:
+        type: error_info
+        indirection: 1
+        description: Borrowed error info handle to use to report errors that occur during the callback.
+    return_type: void
+
 #-----------------------------------------------------------------------------------------------------------------------
 # Functions
 #-----------------------------------------------------------------------------------------------------------------------
@@ -96,6 +122,28 @@ functions:
         description: Optional. On failure, receives an opaque info handle the caller must destroy via `[[error_info_destroy]]`.
     return_type: ERROR
 
+  window_function_set_bind_callback:
+    lifecycle:
+      - [ "unstable", "v2.0.0", "2026-08-28" ]
+    description: |
+      Sets the optional bind callback of the window function.
+
+      The bind callback is invoked during query planning for each call site of the function. Through its
+      `[[function_bind_info]]` it can inspect the argument types and constant argument values and set "bind data"
+      that is shared with the other callbacks. Through its `[[window_function_bind_info]]` it can set a concrete
+      return type.
+    parameters:
+      function:
+        type: window_function
+        description: The function to set the bind callback of.
+      callback:
+        type: window_function_bind_callback
+        description: The bind callback to set.
+      err:
+        type: error_info
+        indirection: 1
+        description: Optional. On failure, receives an opaque info handle the caller must destroy via `[[error_info_destroy]]`.
+    return_type: ERROR
   #---------------------------------------------------------------------------------------------------------------------
   # Register
   #---------------------------------------------------------------------------------------------------------------------

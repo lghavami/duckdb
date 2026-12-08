@@ -5,6 +5,76 @@
 
 namespace duckdb::capiv2 {
 namespace {
+struct CV2WindowBindInfo;
+class CV2WindowFunction;
+
+}
+
+auto Convert(duckdb_v2_window_function_handle ptr) -> CV2WindowFunction * {
+	return reinterpret_cast<CV2WindowFunction *>(ptr);
+}
+
+auto Convert(duckdb_v2_window_function_bind_info_handle ptr) -> CV2WindowBindInfo * {
+	return reinterpret_cast<CV2WindowBindInfo *>(ptr);
+}
+
+auto Convert(CV2WindowFunction *ptr) -> duckdb_v2_window_function_handle {
+	return reinterpret_cast<duckdb_v2_window_function_handle>(ptr);
+}
+
+auto Convert(CV2WindowBindInfo *ptr) -> duckdb_v2_window_function_bind_info_handle {
+	return reinterpret_cast<duckdb_v2_window_function_bind_info_handle>(ptr);
+}
+
+namespace {
+
+struct CV2WindowBindInfo {
+	// put any window-specific stuff (that you might need at bind time) here
+};
+
+class CV2WindowFunctionInfo : public WindowFunctionInfo {
+public:
+	duckdb_v2_window_function_bind_callback_fn bind_cb = nullptr;
+	shared_ptr<CV2UserData> user_data = nullptr;
+};
+
+class CV2WindowFunctionData : public FunctionData {
+public:
+	shared_ptr<CV2UserData> handle;
+
+	auto Copy() const -> unique_ptr<FunctionData> override {
+		auto copy = make_uniq<CV2WindowFunctionData>();
+		copy->handle = handle;
+		return std::move(copy);
+	}
+
+	auto Equals(const FunctionData &other) const -> bool override {
+		const auto &other_data = other.Cast<CV2WindowFunctionData>();
+		return handle && other_data.handle && handle->Equals(*other_data.handle);
+	}
+};
+
+static auto CV2WindowBind(BindWindowFunctionInput &input) -> unique_ptr<FunctionData> {
+	const auto &info = input.GetBoundFunction().GetExtraFunctionInfo().Cast<CV2WindowFunctionInfo>();
+	auto result = make_uniq<CV2WindowFunctionData>();
+
+	CV2ExpressionBindInfo bind_info(input.GetBoundFunction(), info.user_data ? info.user_data->GetData() : nullptr, input);
+	CV2WindowBindInfo result_info;
+	CV2CallbackContext callback_context(input.GetClientContext());
+	CV2ErrorInfo err = {};
+	auto err_ptr = Convert(&err);
+	info.bind_cb(Convert(&bind_info), Convert(&result_info), Convert(&callback_context), &err_ptr);
+
+	if (bind_info.out_bind_data) {
+		result->handle = std::move(bind_info.out_bind_data);
+	}
+
+	if (err.HasError()) {
+		err.ThrowAsException();
+	}
+
+	return std::move(result);
+}
 
 class CV2WindowFunction {
 public:
@@ -30,6 +100,10 @@ public:
 
 		WindowFunction function(name, {}, return_type, ExpressionType::WINDOW_FUNCTION);
 		function.GetSignature() = signature;
+		if (info.bind_cb) {
+			function.SetBindCallback(CV2WindowBind);
+		}
+		function.SetExtraFunctionInfo<CV2WindowFunctionInfo>(info);
 		return function;
 	}
 
@@ -39,16 +113,10 @@ public:
 	WindowFunctionProperties properties;
 	Identifier schema = Identifier::DefaultSchema();
 	CV2FunctionDocs docs;
+	CV2WindowFunctionInfo info;
 };
 
 } // namespace
-
-auto Convert(duckdb_v2_window_function_handle ptr) -> CV2WindowFunction * {
-	return reinterpret_cast<CV2WindowFunction *>(ptr);
-}
-auto Convert(CV2WindowFunction *ptr) -> duckdb_v2_window_function_handle {
-	return reinterpret_cast<duckdb_v2_window_function_handle>(ptr);
-}
 
 } // namespace duckdb::capiv2
 
@@ -107,6 +175,14 @@ DUCKDB_V2_ERROR duckdb_v2_connection_register_window_function(duckdb_v2_connecti
 		});
 	});
 }
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_set_bind_callback(duckdb_v2_window_function_handle function,
+															duckdb_v2_window_function_bind_callback_fn callback,
+															duckdb_v2_error_info_handle *err) {
+	DUCKDB_CHECK_ARG(function);
+	return WithErrorHandler(err, [&]() {Convert(function)->info.bind_cb = callback; });
+}
+
 
 DUCKDB_V2_ERROR duckdb_v2_extension_register_window_function(duckdb_v2_extension_handle extension,
                                                              duckdb_v2_window_function_handle function,

@@ -15298,9 +15298,19 @@ typedef struct _duckdb_v2_window_function {
 	void *internal_ptr;
 } * duckdb_v2_window_function_handle;
 
+//! TODOOOO
+typedef struct _duckdb_v2_window_function_bind_info {
+	void *internal_ptr;
+} * duckdb_v2_window_function_bind_info_handle;
+
 /* --- Constants for window --- */
 
 /* --- Function pointer typedefs for window --- */
+
+typedef void (*duckdb_v2_window_function_bind_callback_fn)(duckdb_v2_function_bind_info_handle info,
+                                                           duckdb_v2_window_function_bind_info_handle result,
+                                                           duckdb_v2_context_handle context,
+                                                           duckdb_v2_error_info_handle *err);
 
 /* --- Functions for window --- */
 
@@ -15367,6 +15377,29 @@ DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_set_name(duckdb_v2_window
 DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_get_signature(duckdb_v2_window_function_handle function,
                                                                      duckdb_v2_function_signature_handle *sig,
                                                                      duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * Sets the optional bind callback of the window function.
+ *
+ * The bind callback is invoked during query planning for each call site of the function. Through its
+ * `duckdb_v2_function_bind_info_handle` it can inspect the argument types and constant argument values and set "bind
+ * data" that is shared with the other callbacks. Through its `duckdb_v2_window_function_bind_info_handle` it can set a
+ * concrete return type.
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param function The function to set the bind callback of.
+ * @param callback The bind callback to set.
+ * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
+ * `duckdb_v2_error_info_destroy()`.
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_set_bind_callback(
+    duckdb_v2_window_function_handle function, duckdb_v2_window_function_bind_callback_fn callback,
+    duckdb_v2_error_info_handle *err);
 #endif
 
 #if DUCKDB_V2_API_ALLOW_UNSTABLE

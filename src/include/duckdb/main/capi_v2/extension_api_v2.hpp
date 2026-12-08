@@ -568,6 +568,9 @@ typedef struct {
 	DUCKDB_V2_ERROR(*duckdb_v2_extension_register_aggregate_function)
 	(duckdb_v2_extension_handle extension, duckdb_v2_aggregate_function_handle function,
 	 duckdb_v2_error_info_handle *err);
+	DUCKDB_V2_ERROR(*duckdb_v2_window_function_set_bind_callback)
+	(duckdb_v2_window_function_handle function, duckdb_v2_window_function_bind_callback_fn callback,
+	 duckdb_v2_error_info_handle *err);
 	DUCKDB_V2_ERROR(*duckdb_v2_aggregate_function_set_property)
 	(duckdb_v2_aggregate_function_handle function, DUCKDB_V2_FUNCTION_PROPERTY_KEY key,
 	 DUCKDB_V2_FUNCTION_PROPERTY_VALUE value, duckdb_v2_error_info_handle *err);
@@ -2063,6 +2066,7 @@ inline duckdb_ext_api_v2 CreateAPIv2(void) {
 	result.duckdb_v2_aggregate_function_update_get_user_data = duckdb_v2_aggregate_function_update_get_user_data;
 	result.duckdb_v2_connection_register_aggregate_function = duckdb_v2_connection_register_aggregate_function;
 	result.duckdb_v2_extension_register_aggregate_function = duckdb_v2_extension_register_aggregate_function;
+	result.duckdb_v2_window_function_set_bind_callback = duckdb_v2_window_function_set_bind_callback;
 	result.duckdb_v2_aggregate_function_set_property = duckdb_v2_aggregate_function_set_property;
 	result.duckdb_v2_scalar_function_set_property = duckdb_v2_scalar_function_set_property;
 	result.duckdb_v2_connection_register_table_function = duckdb_v2_connection_register_table_function;
