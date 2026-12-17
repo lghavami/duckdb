@@ -11,7 +11,7 @@ struct CV2WindowBindInfo;
 struct CV2WindowEvalInfo;
 class CV2WindowFunction;
 
-}
+} // namespace
 
 auto Convert(duckdb_v2_window_function_handle ptr) -> CV2WindowFunction * {
 	return reinterpret_cast<CV2WindowFunction *>(ptr);
@@ -21,7 +21,7 @@ auto Convert(duckdb_v2_window_function_bind_info_handle ptr) -> CV2WindowBindInf
 	return reinterpret_cast<CV2WindowBindInfo *>(ptr);
 }
 
-auto Convert(duckdb_v2_window_function_evaluate_info_handle ptr) -> CV2WindowEvalInfo * {
+auto Convert(duckdb_v2_window_function_eval_info_handle ptr) -> CV2WindowEvalInfo * {
 	return reinterpret_cast<CV2WindowEvalInfo *>(ptr);
 }
 
@@ -33,8 +33,8 @@ auto Convert(CV2WindowBindInfo *ptr) -> duckdb_v2_window_function_bind_info_hand
 	return reinterpret_cast<duckdb_v2_window_function_bind_info_handle>(ptr);
 }
 
-auto Convert(CV2WindowEvalInfo *ptr) -> duckdb_v2_window_function_evaluate_info_handle {
-	return reinterpret_cast<duckdb_v2_window_function_evaluate_info_handle>(ptr);
+auto Convert(CV2WindowEvalInfo *ptr) -> duckdb_v2_window_function_eval_info_handle {
+	return reinterpret_cast<duckdb_v2_window_function_eval_info_handle>(ptr);
 }
 
 namespace {
@@ -81,7 +81,8 @@ static auto CV2WindowBind(BindWindowFunctionInput &input) -> unique_ptr<Function
 	const auto &info = input.GetBoundFunction().GetExtraFunctionInfo().Cast<CV2WindowFunctionInfo>();
 	auto result = make_uniq<CV2WindowFunctionData>();
 
-	CV2ExpressionBindInfo bind_info(input.GetBoundFunction(), info.user_data ? info.user_data->GetData() : nullptr, input);
+	CV2ExpressionBindInfo bind_info(input.GetBoundFunction(), info.user_data ? info.user_data->GetData() : nullptr,
+	                                input);
 	CV2WindowBindInfo result_info;
 	CV2CallbackContext callback_context(input.GetClientContext());
 	CV2ErrorInfo err = {};
@@ -99,8 +100,8 @@ static auto CV2WindowBind(BindWindowFunctionInput &input) -> unique_ptr<Function
 	return std::move(result);
 }
 
-static auto CV2WindowEval(ExecutionContext &context, DataChunk &eval_chunk, DataChunk &bounds,
-										   Vector &result, idx_t row_idx, OperatorSinkInput &sink) {
+static auto CV2WindowEval(ExecutionContext &context, DataChunk &eval_chunk, DataChunk &bounds, Vector &result,
+                          idx_t row_idx, OperatorSinkInput &sink) {
 	auto &gstate = sink.global_state.Cast<WindowExecutorGlobalState>();
 	auto &wexpr = gstate.executor.wexpr;
 	const auto &info = wexpr.WindowFunction()->GetExtraFunctionInfo().Cast<CV2WindowFunctionInfo>();
@@ -108,7 +109,8 @@ static auto CV2WindowEval(ExecutionContext &context, DataChunk &eval_chunk, Data
 
 	CV2WindowEvalInfo eval_info;
 	if (bind_data) {
-		eval_info.in_bind_data = bind_data->Cast<CV2WindowFunctionData>().handle->GetData();
+		const auto &handle = bind_data->Cast<CV2WindowFunctionData>().handle;
+		eval_info.in_bind_data = handle ? handle->GetData() : nullptr;
 	}
 	eval_info.in_user_data = info.user_data ? info.user_data->GetData() : nullptr;
 	eval_info.eval_chunk = &eval_chunk;
@@ -230,27 +232,6 @@ DUCKDB_V2_ERROR duckdb_v2_connection_register_window_function(duckdb_v2_connecti
 	});
 }
 
-DUCKDB_V2_ERROR duckdb_v2_window_function_set_bind_callback(duckdb_v2_window_function_handle function,
-															duckdb_v2_window_function_bind_callback_fn callback,
-															duckdb_v2_error_info_handle *err) {
-	DUCKDB_CHECK_ARG(function);
-	return WithErrorHandler(err, [&]() {Convert(function)->info.bind_cb = callback; });
-}
-
-DUCKDB_V2_ERROR duckdb_v2_window_function_set_evaluate_callback(duckdb_v2_window_function_handle function,
-																duckdb_v2_window_function_evaluate_callback_fn callback,
-																duckdb_v2_error_info_handle *err) {
-	DUCKDB_CHECK_ARG(function);
-	return WithErrorHandler(err, [&]() {Convert(function)->info.eval_cb = callback; });
-}
-
-DUCKDB_V2_ERROR duckdb_v2_window_function_set_bounds_callback(duckdb_v2_window_function_handle function,
-															  duckdb_v2_window_function_bounds_callback_fn callback,
-															  duckdb_v2_error_info_handle *err) {
-	return DUCKDB_V2_ERROR_API; // Not yet implemented
-}
-
-
 DUCKDB_V2_ERROR duckdb_v2_extension_register_window_function(duckdb_v2_extension_handle extension,
                                                              duckdb_v2_window_function_handle function,
                                                              duckdb_v2_error_info_handle *err) {
@@ -278,4 +259,80 @@ DUCKDB_V2_ERROR duckdb_v2_window_function_destroy(duckdb_v2_window_function_hand
 			*function = nullptr;
 		}
 	});
+}
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_set_bind_callback(duckdb_v2_window_function_handle function,
+                                                            duckdb_v2_window_function_bind_callback_fn callback,
+                                                            duckdb_v2_error_info_handle *err) {
+	DUCKDB_CHECK_ARG(function);
+	return WithErrorHandler(err, [&]() { Convert(function)->info.bind_cb = callback; });
+}
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_set_evaluate_callback(duckdb_v2_window_function_handle function,
+                                                                duckdb_v2_window_function_evaluate_callback_fn callback,
+                                                                duckdb_v2_error_info_handle *err) {
+	DUCKDB_CHECK_ARG(function);
+	return WithErrorHandler(err, [&]() { Convert(function)->info.eval_cb = callback; });
+}
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_set_bounds_callback(duckdb_v2_window_function_handle function,
+                                                              duckdb_v2_window_function_bounds_callback_fn callback,
+                                                              duckdb_v2_error_info_handle *err) {
+	return DUCKDB_V2_ERROR_API; // Not yet implemented
+}
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_set_user_data(duckdb_v2_window_function_handle function,
+                                                        duckdb_v2_opaque *data, duckdb_v2_error_info_handle *err) {
+	return DUCKDB_V2_ERROR_API; // Not yet implemented
+}
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_evaluate_get_user_data(duckdb_v2_window_function_eval_info_handle info,
+                                                                 void **data, duckdb_v2_error_info_handle *err) {
+	DUCKDB_CHECK_ARG(info);
+	DUCKDB_CHECK_ARG(data);
+	return WithErrorHandler(err, [&]() { *data = Convert(info)->in_user_data; });
+}
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_evaluate_get_bind_data(duckdb_v2_window_function_eval_info_handle info,
+                                                                 void **data, duckdb_v2_error_info_handle *err) {
+	DUCKDB_CHECK_ARG(info);
+	DUCKDB_CHECK_ARG(data);
+	return WithErrorHandler(err, [&]() { *data = Convert(info)->in_bind_data; });
+}
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_evaluate_get_row_count(duckdb_v2_window_function_eval_info_handle info,
+                                                                 idx_t *count, duckdb_v2_error_info_handle *err) {
+	DUCKDB_CHECK_ARG(info);
+	DUCKDB_CHECK_ARG(count);
+	return WithErrorHandler(err, [&]() { *count = Convert(info)->bounds->size(); });
+}
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_evaluate_get_row_index(duckdb_v2_window_function_eval_info_handle info,
+                                                                 idx_t *index, duckdb_v2_error_info_handle *err) {
+	DUCKDB_CHECK_ARG(info);
+	DUCKDB_CHECK_ARG(index);
+	return WithErrorHandler(err, [&]() { *index = Convert(info)->row_idx; });
+}
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_evaluate_get_arg(duckdb_v2_window_function_eval_info_handle info, idx_t index,
+                                                           duckdb_v2_vector_handle *vector,
+                                                           duckdb_v2_error_info_handle *err) {
+	DUCKDB_CHECK_ARG(info);
+	DUCKDB_CHECK_ARG(vector);
+	return WithErrorHandler(err, [&]() {
+		auto &eval_info = *Convert(info);
+		const auto &child_idx = *eval_info.child_idx;
+		if (index >= child_idx.size()) {
+			throw duckdb::InvalidInputException("Index out of bounds in duckdb_v2_window_function_evaluate_get_arg");
+		}
+		*vector = Convert(&eval_info.eval_chunk->data[child_idx[index]]);
+	});
+}
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_evaluate_get_result(duckdb_v2_window_function_eval_info_handle info,
+                                                              duckdb_v2_vector_handle *vector,
+                                                              duckdb_v2_error_info_handle *err) {
+	DUCKDB_CHECK_ARG(info);
+	DUCKDB_CHECK_ARG(vector);
+	return WithErrorHandler(err, [&]() { *vector = Convert(Convert(info)->result); });
 }

@@ -15,7 +15,7 @@ handles:
       handle next to a `[[function_bind_info]]`, which gives access to the arguments and the user data, and can use it
       to set the return type of the call site being bound.
 
-  window_function_evaluate_info:
+  window_function_eval_info:
     description: |
       A borrowed opaque handle to the arguments supplied to a window function during the "evaluate" phase. The
       "evaluate" callback receives this handle and can use it to e.g. access the argument vectors and the frame
@@ -62,7 +62,7 @@ callbacks:
       must write a result for every row of the chunk. A failure reported through `err` fails the query.
     parameters:
       info:
-        type: window_function_evaluate_info
+        type: window_function_eval_info
         description: |
           Borrowed opaque handle providing access to the argument vectors and frame bounds of the rows to process, and
           to the output vector to write the results to.
@@ -239,7 +239,158 @@ functions:
         description: TODO
     return_type: ERROR
 
-  window_function_get_user_data:
+  window_function_set_user_data:
+    lifecycle:
+      - ["unstable", "v2.0.0", "2026-12-17"]
+    description: TODO
+    parameters:
+      function:
+        type: window_function
+        description: TODO
+      data:
+        type: opaque
+        indirection: 1
+        description: TODO
+      err:
+        type: error_info
+        indirection: 1
+        description: TODO
+    return_type: ERROR
+
+  #---------------------------------------------------------------------------------------------------------------------
+  # Evaluate Callback Functions
+  #---------------------------------------------------------------------------------------------------------------------
+  window_function_evaluate_get_user_data:
+    lifecycle:
+      - [ "unstable", "v2.0.0", "2026-12-17" ]
+    description: Retrieves the user data set via `[[window_function_set_user_data]]`.
+    parameters:
+      info:
+        type: window_function_eval_info
+        description: The evaluate info handle.
+      data:
+        type: void
+        indirection: 2
+        kind: OUT
+        description: Receives the user data pointer, or null if none was set.
+      err:
+        type: error_info
+        indirection: 1
+        description: Optional. On failure, receives an opaque info handle the caller must destroy via `[[error_info_destroy]]`.
+    return_type: ERROR
+
+  window_function_evaluate_get_bind_data:
+    lifecycle:
+      - [ "unstable", "v2.0.0", "2026-12-17" ]
+    description: Retrieves the bind data set by the function's bind callback.
+    parameters:
+      info:
+        type: window_function_eval_info
+        description: The evaluate info handle.
+      data:
+        type: void
+        indirection: 2
+        kind: OUT
+        description: Receives the bind data pointer, or null if none was set.
+      err:
+        type: error_info
+        indirection: 1
+        description: Optional. On failure, receives an opaque info handle the caller must destroy via `[[error_info_destroy]]`.
+    return_type: ERROR
+
+  window_function_evaluate_get_row_count:
+    lifecycle:
+      - [ "unstable", "v2.0.0", "2026-12-17" ]
+    description: |
+      Returns how many rows this evaluation must produce. The evaluate callback must write exactly this many rows to
+      the result vector.
+    parameters:
+      info:
+        type: window_function_eval_info
+        description: The evaluate info handle.
+      count:
+        type: idx
+        indirection: 1
+        kind: OUT
+        description: Receives the number of rows.
+      err:
+        type: error_info
+        indirection: 1
+        description: Optional. On failure, receives an opaque info handle the caller must destroy via `[[error_info_destroy]]`.
+    return_type: ERROR
+
+  window_function_evaluate_get_row_index:
+    lifecycle:
+      - [ "unstable", "v2.0.0", "2026-12-17" ]
+    description: |
+      Returns the index of the first row of this chunk within the rows of the partition being evaluated. Row `i` of
+      the chunk is row `index + i` of the partition, the same numbering the frame bounds use.
+    parameters:
+      info:
+        type: window_function_eval_info
+        description: The evaluate info handle.
+      index:
+        type: idx
+        indirection: 1
+        kind: OUT
+        description: Receives the index of the first row.
+      err:
+        type: error_info
+        indirection: 1
+        description: Optional. On failure, receives an opaque info handle the caller must destroy via `[[error_info_destroy]]`.
+    return_type: ERROR
+
+  window_function_evaluate_get_arg:
+    lifecycle:
+      - [ "unstable", "v2.0.0", "2026-12-17" ]
+    description: |
+      Retrieves the argument vector at the given index.
+
+      The index is the one the bind callback used for the argument, e.g. the index `[[function_bind_get_arg_index]]`
+      found for a name. The vector holds the argument's values for the rows of this chunk; use
+      `[[window_function_evaluate_get_row_count]]` for the number of rows. Fails if the index is out of bounds.
+      Borrowed; valid only for the duration of the callback.
+    parameters:
+      info:
+        type: window_function_eval_info
+        description: The evaluate info handle.
+      index:
+        type: idx
+        description: The index of the argument.
+      vector:
+        type: vector
+        indirection: 1
+        kind: OUT
+        description: Receives the borrowed argument vector.
+      err:
+        type: error_info
+        indirection: 1
+        description: Optional. On failure, receives an opaque info handle the caller must destroy via `[[error_info_destroy]]`.
+    return_type: ERROR
+
+  window_function_evaluate_get_result:
+    lifecycle:
+      - [ "unstable", "v2.0.0", "2026-12-17" ]
+    description: |
+      Retrieves the result vector the evaluate callback must write into.
+
+      The callback must write one entry per row; use `[[window_function_evaluate_get_row_count]]` for the number of
+      rows. Borrowed; valid only for the duration of the callback.
+    parameters:
+      info:
+        type: window_function_eval_info
+        description: The evaluate info handle.
+      vector:
+        type: vector
+        indirection: 1
+        kind: OUT
+        description: Receives the borrowed result vector to write into.
+      err:
+        type: error_info
+        indirection: 1
+        description: Optional. On failure, receives an opaque info handle the caller must destroy via `[[error_info_destroy]]`.
+    return_type: ERROR
+
   #---------------------------------------------------------------------------------------------------------------------
   # Register
   #---------------------------------------------------------------------------------------------------------------------

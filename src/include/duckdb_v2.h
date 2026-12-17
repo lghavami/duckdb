@@ -15312,9 +15312,9 @@ typedef struct _duckdb_v2_window_function_bind_info {
  * callback receives this handle and can use it to e.g. access the argument vectors and the frame bounds of the rows to
  * process, and write results to the output vector.
  */
-typedef struct _duckdb_v2_window_function_evaluate_info {
+typedef struct _duckdb_v2_window_function_eval_info {
 	void *internal_ptr;
-} * duckdb_v2_window_function_evaluate_info_handle;
+} * duckdb_v2_window_function_eval_info_handle;
 
 /*!
  * A borrowed opaque handle to the frame bounds requested by a window function. The "bounds" callback receives this
@@ -15346,7 +15346,7 @@ typedef void (*duckdb_v2_window_function_bind_callback_fn)(duckdb_v2_function_bi
  * Runs during execution, possibly many times and from several threads, once per chunk of rows of a partition. It must
  * write a result for every row of the chunk. A failure reported through `err` fails the query.
  */
-typedef void (*duckdb_v2_window_function_evaluate_callback_fn)(duckdb_v2_window_function_evaluate_info_handle info,
+typedef void (*duckdb_v2_window_function_evaluate_callback_fn)(duckdb_v2_window_function_eval_info_handle info,
                                                                duckdb_v2_context_handle context,
                                                                duckdb_v2_error_info_handle *err);
 
@@ -15483,6 +15483,137 @@ DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_set_evaluate_callback(
 DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_set_bounds_callback(
     duckdb_v2_window_function_handle function, duckdb_v2_window_function_bounds_callback_fn callback,
     duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * TODO
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param function TODO
+ * @param data TODO
+ * @param err TODO
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_set_user_data(duckdb_v2_window_function_handle function,
+                                                                     duckdb_v2_opaque *data,
+                                                                     duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * Retrieves the user data set via `duckdb_v2_window_function_set_user_data()`.
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param info The evaluate info handle.
+ * @param data Receives the user data pointer, or null if none was set.
+ * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
+ * `duckdb_v2_error_info_destroy()`.
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_evaluate_get_user_data(
+    duckdb_v2_window_function_eval_info_handle info, void **data, duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * Retrieves the bind data set by the function's bind callback.
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param info The evaluate info handle.
+ * @param data Receives the bind data pointer, or null if none was set.
+ * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
+ * `duckdb_v2_error_info_destroy()`.
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_evaluate_get_bind_data(
+    duckdb_v2_window_function_eval_info_handle info, void **data, duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * Returns how many rows this evaluation must produce. The evaluate callback must write exactly this many rows to the
+ * result vector.
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param info The evaluate info handle.
+ * @param count Receives the number of rows.
+ * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
+ * `duckdb_v2_error_info_destroy()`.
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_evaluate_get_row_count(
+    duckdb_v2_window_function_eval_info_handle info, idx_t *count, duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * Returns the index of the first row of this chunk within the rows of the partition being evaluated. Row `i` of the
+ * chunk is row `index + i` of the partition, the same numbering the frame bounds use.
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param info The evaluate info handle.
+ * @param index Receives the index of the first row.
+ * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
+ * `duckdb_v2_error_info_destroy()`.
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_evaluate_get_row_index(
+    duckdb_v2_window_function_eval_info_handle info, idx_t *index, duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * Retrieves the argument vector at the given index.
+ *
+ * The index is the one the bind callback used for the argument, e.g. the index
+ * `duckdb_v2_function_bind_get_arg_index()` found for a name. The vector holds the argument's values for the rows of
+ * this chunk; use `duckdb_v2_window_function_evaluate_get_row_count()` for the number of rows. Fails if the index is
+ * out of bounds. Borrowed; valid only for the duration of the callback.
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param info The evaluate info handle.
+ * @param index The index of the argument.
+ * @param vector Receives the borrowed argument vector.
+ * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
+ * `duckdb_v2_error_info_destroy()`.
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_evaluate_get_arg(duckdb_v2_window_function_eval_info_handle info,
+                                                                        idx_t index, duckdb_v2_vector_handle *vector,
+                                                                        duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * Retrieves the result vector the evaluate callback must write into.
+ *
+ * The callback must write one entry per row; use `duckdb_v2_window_function_evaluate_get_row_count()` for the number of
+ * rows. Borrowed; valid only for the duration of the callback.
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param info The evaluate info handle.
+ * @param vector Receives the borrowed result vector to write into.
+ * @param err Optional. On failure, receives an opaque info handle the caller must destroy via
+ * `duckdb_v2_error_info_destroy()`.
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_evaluate_get_result(
+    duckdb_v2_window_function_eval_info_handle info, duckdb_v2_vector_handle *vector, duckdb_v2_error_info_handle *err);
 #endif
 
 #if DUCKDB_V2_API_ALLOW_UNSTABLE
