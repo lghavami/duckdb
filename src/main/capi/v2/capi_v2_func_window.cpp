@@ -2,10 +2,13 @@
 #include "duckdb/parser/parsed_data/create_window_function_info.hpp"
 #include "duckdb/main/capi_v2/capi_v2_function_internal.hpp"
 #include "duckdb/catalog/catalog.hpp"
+#include "duckdb/function/window/window_executor.hpp"
+#include "duckdb/planner/expression/bound_window_expression.hpp"
 
 namespace duckdb::capiv2 {
 namespace {
 struct CV2WindowBindInfo;
+struct CV2WindowEvalInfo;
 class CV2WindowFunction;
 
 }
@@ -18,6 +21,10 @@ auto Convert(duckdb_v2_window_function_bind_info_handle ptr) -> CV2WindowBindInf
 	return reinterpret_cast<CV2WindowBindInfo *>(ptr);
 }
 
+auto Convert(duckdb_v2_window_function_evaluate_info_handle ptr) -> CV2WindowEvalInfo * {
+	return reinterpret_cast<CV2WindowEvalInfo *>(ptr);
+}
+
 auto Convert(CV2WindowFunction *ptr) -> duckdb_v2_window_function_handle {
 	return reinterpret_cast<duckdb_v2_window_function_handle>(ptr);
 }
@@ -26,15 +33,31 @@ auto Convert(CV2WindowBindInfo *ptr) -> duckdb_v2_window_function_bind_info_hand
 	return reinterpret_cast<duckdb_v2_window_function_bind_info_handle>(ptr);
 }
 
+auto Convert(CV2WindowEvalInfo *ptr) -> duckdb_v2_window_function_evaluate_info_handle {
+	return reinterpret_cast<duckdb_v2_window_function_evaluate_info_handle>(ptr);
+}
+
 namespace {
 
 struct CV2WindowBindInfo {
 	// put any window-specific stuff (that you might need at bind time) here
 };
 
+struct CV2WindowEvalInfo {
+	void *in_user_data = nullptr;
+	void *in_bind_data = nullptr;
+
+	DataChunk *eval_chunk = nullptr;
+	const vector<column_t> *child_idx = nullptr;
+	DataChunk *bounds = nullptr;
+	idx_t row_idx = 0;
+	Vector *result = nullptr;
+};
+
 class CV2WindowFunctionInfo : public WindowFunctionInfo {
 public:
 	duckdb_v2_window_function_bind_callback_fn bind_cb = nullptr;
+	duckdb_v2_window_function_evaluate_callback_fn eval_cb = nullptr;
 	shared_ptr<CV2UserData> user_data = nullptr;
 };
 
@@ -76,6 +99,34 @@ static auto CV2WindowBind(BindWindowFunctionInput &input) -> unique_ptr<Function
 	return std::move(result);
 }
 
+static auto CV2WindowEval(ExecutionContext &context, DataChunk &eval_chunk, DataChunk &bounds,
+										   Vector &result, idx_t row_idx, OperatorSinkInput &sink) {
+	auto &gstate = sink.global_state.Cast<WindowExecutorGlobalState>();
+	auto &wexpr = gstate.executor.wexpr;
+	const auto &info = wexpr.WindowFunction()->GetExtraFunctionInfo().Cast<CV2WindowFunctionInfo>();
+	auto &bind_data = wexpr.BindInfo();
+
+	CV2WindowEvalInfo eval_info;
+	if (bind_data) {
+		eval_info.in_bind_data = bind_data->Cast<CV2WindowFunctionData>().handle->GetData();
+	}
+	eval_info.in_user_data = info.user_data ? info.user_data->GetData() : nullptr;
+	eval_info.eval_chunk = &eval_chunk;
+	eval_info.child_idx = &gstate.executor.child_idx;
+	eval_info.bounds = &bounds;
+	eval_info.row_idx = row_idx;
+	eval_info.result = &result;
+
+	CV2CallbackContext callback_context(context.client);
+	CV2ErrorInfo err = {};
+	auto err_ptr = Convert(&err);
+	info.eval_cb(Convert(&eval_info), Convert(&callback_context), &err_ptr);
+
+	if (err.HasError()) {
+		err.ThrowAsException();
+	}
+}
+
 class CV2WindowFunction {
 public:
 	explicit CV2WindowFunction(DatabaseInstance &db) : db(db) {
@@ -102,6 +153,9 @@ public:
 		function.GetSignature() = signature;
 		if (info.bind_cb) {
 			function.SetBindCallback(CV2WindowBind);
+		}
+		if (info.eval_cb) {
+			function.SetEvaluateCallback(CV2WindowEval);
 		}
 		function.SetExtraFunctionInfo<CV2WindowFunctionInfo>(info);
 		return function;
@@ -181,6 +235,19 @@ DUCKDB_V2_ERROR duckdb_v2_window_function_set_bind_callback(duckdb_v2_window_fun
 															duckdb_v2_error_info_handle *err) {
 	DUCKDB_CHECK_ARG(function);
 	return WithErrorHandler(err, [&]() {Convert(function)->info.bind_cb = callback; });
+}
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_set_evaluate_callback(duckdb_v2_window_function_handle function,
+																duckdb_v2_window_function_evaluate_callback_fn callback,
+																duckdb_v2_error_info_handle *err) {
+	DUCKDB_CHECK_ARG(function);
+	return WithErrorHandler(err, [&]() {Convert(function)->info.eval_cb = callback; });
+}
+
+DUCKDB_V2_ERROR duckdb_v2_window_function_set_bounds_callback(duckdb_v2_window_function_handle function,
+															  duckdb_v2_window_function_bounds_callback_fn callback,
+															  duckdb_v2_error_info_handle *err) {
+	return DUCKDB_V2_ERROR_API; // Not yet implemented
 }
 
 

@@ -15298,19 +15298,68 @@ typedef struct _duckdb_v2_window_function {
 	void *internal_ptr;
 } * duckdb_v2_window_function_handle;
 
-//! TODOOOO
+/*!
+ * A borrowed opaque handle to the result of a window function's "bind" phase. The "bind" callback receives this handle
+ * next to a `duckdb_v2_function_bind_info_handle`, which gives access to the arguments and the user data, and can use
+ * it to set the return type of the call site being bound.
+ */
 typedef struct _duckdb_v2_window_function_bind_info {
 	void *internal_ptr;
 } * duckdb_v2_window_function_bind_info_handle;
+
+/*!
+ * A borrowed opaque handle to the arguments supplied to a window function during the "evaluate" phase. The "evaluate"
+ * callback receives this handle and can use it to e.g. access the argument vectors and the frame bounds of the rows to
+ * process, and write results to the output vector.
+ */
+typedef struct _duckdb_v2_window_function_evaluate_info {
+	void *internal_ptr;
+} * duckdb_v2_window_function_evaluate_info_handle;
+
+/*!
+ * A borrowed opaque handle to the frame bounds requested by a window function. The "bounds" callback receives this
+ * handle and can use it to request the partition and frame bounds that the "evaluate" callback reads.
+ */
+typedef struct _duckdb_v2_window_function_bounds_info {
+	void *internal_ptr;
+} * duckdb_v2_window_function_bounds_info_handle;
 
 /* --- Constants for window --- */
 
 /* --- Function pointer typedefs for window --- */
 
+/*!
+ * Binds one call site of the window function during query planning.
+ *
+ * Runs once per call site, before any rows are read. It can inspect the argument types and constant argument values,
+ * set bind data shared with the other callbacks of that call site, and set a concrete return type. A failure reported
+ * through `err` fails the query.
+ */
 typedef void (*duckdb_v2_window_function_bind_callback_fn)(duckdb_v2_function_bind_info_handle info,
                                                            duckdb_v2_window_function_bind_info_handle result,
                                                            duckdb_v2_context_handle context,
                                                            duckdb_v2_error_info_handle *err);
+
+/*!
+ * Computes the window function's result for one chunk of rows.
+ *
+ * Runs during execution, possibly many times and from several threads, once per chunk of rows of a partition. It must
+ * write a result for every row of the chunk. A failure reported through `err` fails the query.
+ */
+typedef void (*duckdb_v2_window_function_evaluate_callback_fn)(duckdb_v2_window_function_evaluate_info_handle info,
+                                                               duckdb_v2_context_handle context,
+                                                               duckdb_v2_error_info_handle *err);
+
+/*!
+ * Requests the partition and frame bounds that the evaluate callback reads.
+ *
+ * Can run more than once per call site, both while the query plan is built and when execution starts, so it must
+ * request the same bounds every time. Only the requested bounds are computed and passed to the evaluate callback. A
+ * failure reported through `err` fails the query.
+ */
+typedef void (*duckdb_v2_window_function_bounds_callback_fn)(duckdb_v2_window_function_bounds_info_handle info,
+                                                             duckdb_v2_context_handle context,
+                                                             duckdb_v2_error_info_handle *err);
 
 /* --- Functions for window --- */
 
@@ -15399,6 +15448,40 @@ DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_get_signature(duckdb_v2_w
  */
 DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_set_bind_callback(
     duckdb_v2_window_function_handle function, duckdb_v2_window_function_bind_callback_fn callback,
+    duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * TODO
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param function TODO
+ * @param callback TODO
+ * @param err TODO
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_set_evaluate_callback(
+    duckdb_v2_window_function_handle function, duckdb_v2_window_function_evaluate_callback_fn callback,
+    duckdb_v2_error_info_handle *err);
+#endif
+
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+/*!
+ * TODO
+ *
+ * history:
+ * - unstable: v2.0.0
+ *
+ * @param function TODO
+ * @param callback TODO
+ * @param err TODO
+ * @return DUCKDB_V2_ERROR
+ */
+DUCKDB_C_API DUCKDB_V2_ERROR duckdb_v2_window_function_set_bounds_callback(
+    duckdb_v2_window_function_handle function, duckdb_v2_window_function_bounds_callback_fn callback,
     duckdb_v2_error_info_handle *err);
 #endif
 

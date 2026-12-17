@@ -642,9 +642,6 @@ typedef struct {
 	DUCKDB_V2_ERROR(*duckdb_v2_extension_register_aggregate_function)
 	(duckdb_v2_extension_handle extension, duckdb_v2_aggregate_function_handle function,
 	 duckdb_v2_error_info_handle *err);
-	DUCKDB_V2_ERROR(*duckdb_v2_window_function_set_bind_callback)
-	(duckdb_v2_window_function_handle function, duckdb_v2_window_function_bind_callback_fn callback,
-	 duckdb_v2_error_info_handle *err);
 	DUCKDB_V2_ERROR(*duckdb_v2_aggregate_function_set_property)
 	(duckdb_v2_aggregate_function_handle function, DUCKDB_V2_FUNCTION_PROPERTY_KEY key,
 	 DUCKDB_V2_FUNCTION_PROPERTY_VALUE value, duckdb_v2_error_info_handle *err);
@@ -1889,6 +1886,15 @@ typedef struct {
 	DUCKDB_V2_ERROR(*duckdb_v2_window_function_get_signature)
 	(duckdb_v2_window_function_handle function, duckdb_v2_function_signature_handle *sig,
 	 duckdb_v2_error_info_handle *err);
+	DUCKDB_V2_ERROR(*duckdb_v2_window_function_set_bind_callback)
+	(duckdb_v2_window_function_handle function, duckdb_v2_window_function_bind_callback_fn callback,
+	 duckdb_v2_error_info_handle *err);
+	DUCKDB_V2_ERROR(*duckdb_v2_window_function_set_bounds_callback)
+	(duckdb_v2_window_function_handle function, duckdb_v2_window_function_bounds_callback_fn callback,
+	 duckdb_v2_error_info_handle *err);
+	DUCKDB_V2_ERROR(*duckdb_v2_window_function_set_evaluate_callback)
+	(duckdb_v2_window_function_handle function, duckdb_v2_window_function_evaluate_callback_fn callback,
+	 duckdb_v2_error_info_handle *err);
 #endif
 	// capigen:end appended
 } duckdb_ext_api_v2;
@@ -2635,9 +2641,6 @@ typedef struct {
 #endif
 #if DUCKDB_V2_API_ALLOW_UNSTABLE
 #define duckdb_v2_extension_register_aggregate_function duckdb_ext_api.duckdb_v2_extension_register_aggregate_function
-#endif
-#if DUCKDB_V2_API_ALLOW_UNSTABLE
-#define duckdb_v2_window_function_set_bind_callback duckdb_ext_api.duckdb_v2_window_function_set_bind_callback
 #endif
 #if DUCKDB_V2_API_ALLOW_UNSTABLE
 #define duckdb_v2_aggregate_function_set_property duckdb_ext_api.duckdb_v2_aggregate_function_set_property
@@ -4287,6 +4290,15 @@ typedef struct {
 #endif
 #if DUCKDB_V2_API_ALLOW_UNSTABLE
 #define duckdb_v2_window_function_get_signature duckdb_ext_api.duckdb_v2_window_function_get_signature
+#endif
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+#define duckdb_v2_window_function_set_bind_callback duckdb_ext_api.duckdb_v2_window_function_set_bind_callback
+#endif
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+#define duckdb_v2_window_function_set_bounds_callback duckdb_ext_api.duckdb_v2_window_function_set_bounds_callback
+#endif
+#if DUCKDB_V2_API_ALLOW_UNSTABLE
+#define duckdb_v2_window_function_set_evaluate_callback duckdb_ext_api.duckdb_v2_window_function_set_evaluate_callback
 #endif
 // capigen:end appended
 #endif // DUCKDB_BUILD_STATIC_EXTENSION
